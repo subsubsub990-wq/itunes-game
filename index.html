@@ -16,12 +16,12 @@
       font-family: "Hiragino Sans", "Meiryo", system-ui, sans-serif;
       background: linear-gradient(180deg, #0b1120 0%, var(--bg) 100%); color: var(--text);
     }
-    .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
     header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     h1 { margin: 0; font-size: 1.15rem; }
-    .top-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .top-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .top-tab-btn {
-      padding: 11px 14px; border-radius: 12px; font-size: 0.98rem; font-weight: 800;
+      padding: 11px 12px; border-radius: 12px; font-size: 0.94rem; font-weight: 800;
       background: var(--panel); color: var(--muted); border: 1px solid var(--border); cursor: pointer;
     }
     .top-tab-btn.active { background: var(--accent); color: #061322; border-color: var(--accent); }
@@ -49,19 +49,25 @@
     button.danger { background: rgba(239,68,68,0.2); color: #fecaca; border: 1px solid rgba(239,68,68,0.6); }
     button.mini { padding: 4px 10px; font-size: 0.78rem; }
     .count-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-    .count-btn { padding: 8px 4px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
-    .count-btn.active { background: var(--accent); color: #061322; border-color: var(--accent); }
+    .threshold-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 300px; }
+    .count-btn, .threshold-btn { padding: 7px 4px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+    .count-btn.active, .threshold-btn.active { background: var(--accent); color: #061322; border-color: var(--accent); }
+    .filter-group {
+      background: rgba(11,18,32,0.55); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
+    }
     .tag-box, .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; max-height: 130px; overflow-y: auto; padding: 2px; }
     .tag-chip {
       display: inline-flex; align-items: center; gap: 5px; background: var(--panel-2);
       border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; font-size: 0.8rem; cursor: pointer;
     }
+    .tag-chip.artist-chip { border-color: rgba(56,189,248,0.45); color: #e0f2fe; }
     .tag-chip input { width: auto; margin: 0; }
     .chip {
       background: var(--panel-2); color: #bae6fd; border: 1px solid rgba(56,189,248,0.45);
       border-radius: 999px; padding: 4px 10px; font-size: 0.78rem; cursor: pointer;
     }
     .chip:hover { background: rgba(56,189,248,0.2); }
+    .chip.selected { background: rgba(34,197,94,0.22); color: #bbf7d0; border-color: var(--accent-2); }
     .scoreboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
     .p-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; text-align: center; }
     .p-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.25); }
@@ -91,6 +97,11 @@
       display: grid; grid-template-columns: auto 56px 1fr auto; gap: 10px; align-items: center;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
     }
+    .song-row {
+      display: grid; grid-template-columns: 1.5fr 1.2fr 74px 1.6fr auto; gap: 8px; align-items: center;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .song-edit-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; }
     .item img { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
     .item-title { font-weight: 700; font-size: 0.95rem; }
     .item-sub { font-size: 0.8rem; color: var(--muted); }
@@ -100,6 +111,9 @@
     .err { color: #fca5a5; font-weight: 700; font-size: 0.86rem; }
     .small { font-size: 0.78rem; color: var(--muted); }
     .hidden { display: none; }
+    @media (max-width: 720px) {
+      .song-row { grid-template-columns: 1fr 74px; }
+    }
   </style>
 </head>
 <body>
@@ -118,6 +132,7 @@
   <nav class="top-tabs">
     <button type="button" class="top-tab-btn active" id="tabQuizBtn" onclick="switchMainTab('quiz')">クイズで遊ぶ</button>
     <button type="button" class="top-tab-btn" id="tabRegisterBtn" onclick="switchMainTab('register')">楽曲を登録する</button>
+    <button type="button" class="top-tab-btn" id="tabLibraryBtn" onclick="switchMainTab('library')">登録済み一覧</button>
   </nav>
 
   <div id="view-quiz" class="stack">
@@ -157,7 +172,7 @@
           <div>
             <label for="modeSelect">ゲームモード</label>
             <select id="modeSelect">
-              <option value="intro">イントロクイズ（開始時にタグ選択）</option>
+              <option value="intro">イントロクイズ（開始時にタグ/アーティスト選択）</option>
               <option value="panel">パネルイントロ（毎問5択から勝者が選択）</option>
             </select>
           </div>
@@ -191,9 +206,27 @@
           <div><label for="bonus3Input">3位加点</label><input type="number" id="bonus3Input" value="5"></div>
         </div>
 
-        <div id="introTagsWrap">
-          <label>出題タグ（複数選択＝和集合・ID重複排除／未選択＝全曲）</label>
-          <div id="tagChecks" class="tag-box"></div>
+        <div class="filter-group">
+          <div class="row" style="justify-content:space-between; align-items:center;">
+            <label style="margin:0;">アーティスト枠の抽出曲数（○曲以上）</label>
+            <div class="threshold-tabs" id="thresholdTabs">
+              <button type="button" class="threshold-btn" data-min="5">5+</button>
+              <button type="button" class="threshold-btn active" data-min="10">10+</button>
+              <button type="button" class="threshold-btn" data-min="15">15+</button>
+              <button type="button" class="threshold-btn" data-min="20">20+</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="introTagsWrap" class="stack">
+          <div class="filter-group">
+            <label>① タグで選ぶ（複数選択＝和集合・ID重複排除／未選択＝条件なし）</label>
+            <div id="tagChecks" class="tag-box"></div>
+          </div>
+          <div class="filter-group">
+            <label id="artistChecksLabel">② アーティストで選ぶ（10曲以上）</label>
+            <div id="artistChecks" class="tag-box"></div>
+          </div>
         </div>
       </div>
 
@@ -267,20 +300,13 @@
         <button type="button" onclick="searchItunes()">検索</button>
       </div>
       <div style="margin-top:10px;">
-        <label>保存時に付けるタグ（カンマ区切りで複数可）</label>
+        <label>保存時に付けるタグ（登録済みタグを選択／新規はカンマ区切りで入力）</label>
         <div class="row">
-          <input type="text" id="tagsInput" placeholder="例: アニメOP,ROCK" style="flex:1; min-width:240px;">
-          <button type="button" class="secondary mini" onclick="document.getElementById('tagsInput').value=''">クリア</button>
+          <input type="text" id="tagsInput" placeholder="例: アニメOP,ROCK" style="flex:1; min-width:240px;" oninput="renderRegisterTagChips()">
+          <button type="button" class="secondary mini" onclick="clearTagsInput()">クリア</button>
         </div>
-        <div class="chip-wrap">
-          <span class="chip" onclick="appendTag('アニメOP')">+ アニメOP</span>
-          <span class="chip" onclick="appendTag('アニメED')">+ アニメED</span>
-          <span class="chip" onclick="appendTag('アニソン')">+ アニソン</span>
-          <span class="chip" onclick="appendTag('ROCK')">+ ROCK</span>
-          <span class="chip" onclick="appendTag('J-POP')">+ J-POP</span>
-          <span class="chip" onclick="appendTag('ボカロ')">+ ボカロ</span>
-          <span class="chip" onclick="appendTag('ゲーム')">+ ゲーム</span>
-          <span class="chip" onclick="appendTag('キャラソン')">+ キャラソン</span>
+        <div class="chip-wrap" id="registerTagChips" style="margin-top:6px;">
+          <span class="small">登録済みタグを読み込み中...</span>
         </div>
       </div>
       <div class="status" id="searchStatus"></div>
@@ -299,6 +325,26 @@
       <div class="list" id="resultList"><span class="small">検索するとここに候補が表示されます。</span></div>
     </section>
   </div>
+
+  <div id="view-library" class="stack hidden">
+    <section class="card stack">
+      <div class="row" style="justify-content:space-between;">
+        <strong>登録済み楽曲一覧（タグのその場編集・削除可）</strong>
+        <div class="row">
+          <span class="small" id="libCountText">0曲</span>
+          <button type="button" class="secondary mini" onclick="loadSongsFromGas()">再読み込み</button>
+        </div>
+      </div>
+      <div class="row">
+        <input type="text" id="libSearchInput" placeholder="曲名・アーティスト名・タグで絞り込み" style="flex:1; min-width:220px;" oninput="renderLibrary()">
+        <select id="libTagFilter" style="width:190px;" onchange="renderLibrary()">
+          <option value="">すべてのタグ</option>
+        </select>
+      </div>
+      <div id="libStatus" class="status"></div>
+      <div id="libraryList" class="list"><span class="small">読み込み中...</span></div>
+    </section>
+  </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -307,6 +353,7 @@
 <script>
 const GAS_URL = "https://script.google.com/macros/s/AKfycbz2CW6UuimgaVJAtBhxy1Vsv0FuH5N3OkmQzJ-yZDzNhHqUx9UK0AWhVtnHNSXi02qFew/exec";
 const HOST_PASS = "0180";
+const ARTIST_FILTER_PREFIX = "アーティスト:";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBEMD2mQ-6Y14cLtBuSqlAKiab7PS-ZfKs",
@@ -324,18 +371,21 @@ const db = firebase.database();
 const $ = id => document.getElementById(id);
 
 let uid = null, roomCode = null, roomRef = null, latestRoom = null;
-let allSongs = [], allTags = [], selectedCount = 10, applyingRemote = false;
+let allSongs = [], allTags = [], artistFilterTabs = [];
+let selectedCount = 10, artistMinCount = 10, applyingRemote = false;
 let audioEl = new Audio(), lastPlayedId = "";
 let candidates = [], currentSearchWord = "", previewAudio = new Audio(), playingTrackId = null;
 
 function switchMainTab(tab) {
-  const isQuiz = tab === "quiz";
-  $("view-quiz").classList.toggle("hidden", !isQuiz);
-  $("view-register").classList.toggle("hidden", isQuiz);
-  $("tabQuizBtn").classList.toggle("active", isQuiz);
-  $("tabRegisterBtn").classList.toggle("active", !isQuiz);
-  if (!isQuiz) audioEl.pause();
-  else previewAudio.pause();
+  $("view-quiz").classList.toggle("hidden", tab !== "quiz");
+  $("view-register").classList.toggle("hidden", tab !== "register");
+  $("view-library").classList.toggle("hidden", tab !== "library");
+  $("tabQuizBtn").classList.toggle("active", tab === "quiz");
+  $("tabRegisterBtn").classList.toggle("active", tab === "register");
+  $("tabLibraryBtn").classList.toggle("active", tab === "library");
+  if (tab !== "quiz") audioEl.pause();
+  if (tab !== "register") previewAudio.pause();
+  if (tab === "library") renderLibrary();
 }
 
 function escapeHtml(s) {
@@ -362,22 +412,216 @@ $("unlockAudioBtn").onclick = () => {
   audioEl.play().then(() => alert("音声再生を有効化しました")).catch(() => alert("再生できませんでした"));
 };
 
+function rebuildFilterOptions() {
+  const tagSet = new Set();
+  const artistCounts = new Map();
+  allSongs.forEach(s => {
+    (s.tags || []).forEach(t => tagSet.add(t));
+    const artist = String(s.artist_name || "").trim();
+    if (artist) artistCounts.set(artist, (artistCounts.get(artist) || 0) + 1);
+  });
+  allTags = [...tagSet].sort((a, b) => a.localeCompare(b, "ja"));
+  artistFilterTabs = [...artistCounts.entries()]
+    .filter(([, count]) => count >= artistMinCount)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"))
+    .map(([artist, count]) => ({ key: `${ARTIST_FILTER_PREFIX}${artist}`, artist, count }));
+}
+
+function formatFilterLabel(key) {
+  if (key.startsWith(ARTIST_FILTER_PREFIX)) return `🎤 ${key.slice(ARTIST_FILTER_PREFIX.length)}`;
+  return key;
+}
+
+function matchSongByFilterKey(song, key) {
+  if (key.startsWith(ARTIST_FILTER_PREFIX)) {
+    const artist = key.slice(ARTIST_FILTER_PREFIX.length).toLowerCase();
+    return String(song.artist_name || "").trim().toLowerCase() === artist;
+  }
+  return (song.tags || []).some(t => t.toLowerCase() === key.toLowerCase());
+}
+
+function updatePoolCountText() {
+  $("poolCountText").textContent =
+    `曲数：${allSongs.length}曲 / タグ ${allTags.length}種 / アーティスト(${artistMinCount}+) ${artistFilterTabs.length}組`;
+  $("artistChecksLabel").textContent = `② アーティストで選ぶ（${artistMinCount}曲以上）`;
+}
+
+function parseTagsInput() {
+  return $("tagsInput").value.split(/[,、|]+/).map(s => s.trim()).filter(Boolean);
+}
+function clearTagsInput() { $("tagsInput").value = ""; renderRegisterTagChips(); }
+function toggleRegisterTag(tag) {
+  const list = parseTagsInput();
+  const idx = list.findIndex(t => t.toLowerCase() === tag.toLowerCase());
+  if (idx >= 0) list.splice(idx, 1); else list.push(tag);
+  $("tagsInput").value = list.join(",");
+  renderRegisterTagChips();
+}
+function renderRegisterTagChips() {
+  const box = $("registerTagChips");
+  if (!allTags.length) {
+    box.innerHTML = `<span class="small">登録済みタグはまだありません。</span>`;
+    return;
+  }
+  const activeSet = new Set(parseTagsInput().map(t => t.toLowerCase()));
+  box.innerHTML = "";
+  allTags.forEach(tag => {
+    const selected = activeSet.has(tag.toLowerCase());
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `chip ${selected ? "selected" : ""}`;
+    btn.textContent = selected ? `✓ ${tag}` : `+ ${tag}`;
+    btn.onclick = () => toggleRegisterTag(tag);
+    box.appendChild(btn);
+  });
+}
+
+function syncLibraryTagFilter() {
+  const sel = $("libTagFilter");
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">すべてのタグ</option>` + allTags.map(t =>
+    `<option value="${escapeHtml(t)}" ${cur === t ? "selected" : ""}>${escapeHtml(t)}</option>`
+  ).join("");
+}
+
+function renderLibrary() {
+  const q = ($("libSearchInput").value || "").trim().toLowerCase();
+  const tagFilter = $("libTagFilter").value;
+  const filtered = allSongs.filter(s => {
+    const tags = s.tags || [];
+    if (tagFilter && !tags.includes(tagFilter)) return false;
+    if (!q) return true;
+    const hay = `${s.track_name || ""} ${s.artist_name || ""} ${s.release_year || ""} ${tags.join(",")}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  $("libCountText").textContent = `${filtered.length} / ${allSongs.length} 曲`;
+  const box = $("libraryList");
+  if (!filtered.length) {
+    box.innerHTML = `<span class="small">該当する曲はありません。</span>`;
+    return;
+  }
+
+  box.innerHTML = "";
+  filtered.forEach(s => {
+    const row = document.createElement("div");
+    row.className = "song-row";
+    const tid = String(s.track_id || "");
+    const tagsStr = (s.tags || []).join(",");
+    const inputId = `libTagInput_${tid}`;
+    const chipsId = `libTagChips_${tid}`;
+    row.innerHTML = `
+      <div><div class="item-title">${escapeHtml(s.track_name)}</div><div class="small">ID: ${escapeHtml(tid)}</div></div>
+      <div>${escapeHtml(s.artist_name)}</div>
+      <div class="small" style="text-align:center;">${escapeHtml(s.release_year || "-")}</div>
+      <div><input type="text" id="${escapeHtml(inputId)}" value="${escapeHtml(tagsStr)}" placeholder="タグ（カンマ区切り）"></div>
+      <div class="row">
+        <button type="button" class="success mini" onclick="saveLibraryTags('${escapeHtml(tid)}')">タグ保存</button>
+        <button type="button" class="danger mini" onclick="deleteLibrarySong('${escapeHtml(tid)}', '${escapeHtml(s.track_name)}', '${escapeHtml(s.artist_name)}')">削除</button>
+      </div>
+      <div class="song-edit-chips" id="${escapeHtml(chipsId)}"></div>
+    `;
+    box.appendChild(row);
+
+    const chipsBox = document.getElementById(chipsId);
+    const inp = document.getElementById(inputId);
+    const paintChips = () => {
+      const curSet = new Set(inp.value.split(/[,、|]+/).map(x => x.trim().toLowerCase()).filter(Boolean));
+      chipsBox.innerHTML = "";
+      allTags.forEach(t => {
+        const on = curSet.has(t.toLowerCase());
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `chip ${on ? "selected" : ""}`;
+        b.textContent = on ? `✓ ${t}` : `+ ${t}`;
+        b.onclick = () => {
+          const arr = inp.value.split(/[,、|]+/).map(x => x.trim()).filter(Boolean);
+          const idx = arr.findIndex(x => x.toLowerCase() === t.toLowerCase());
+          if (idx >= 0) arr.splice(idx, 1); else arr.push(t);
+          inp.value = arr.join(",");
+          paintChips();
+        };
+        chipsBox.appendChild(b);
+      });
+    };
+    inp.addEventListener("input", paintChips);
+    paintChips();
+  });
+}
+
+async function saveLibraryTags(trackId) {
+  const inp = document.getElementById(`libTagInput_${trackId}`);
+  const st = $("libStatus");
+  if (!inp) return;
+  const tags = inp.value.trim();
+  st.textContent = `タグ更新中 (${trackId})...`; st.className = "status";
+  try {
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "updateTags", track_id: trackId, tags })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "更新失敗");
+    if (!data.updated) {
+      st.textContent = "GAS側に updateTags 対応がまだないか、対象曲が見つかりませんでした。";
+      st.className = "status err";
+      return;
+    }
+    st.textContent = `タグを更新しました: ${data.tags || "(なし)"}`;
+    st.className = "status ok";
+    await loadSongsFromGas();
+  } catch (e) {
+    st.textContent = `更新エラー: ${e.message}`;
+    st.className = "status err";
+  }
+}
+
+async function deleteLibrarySong(trackId, trackName, artistName) {
+  const st = $("libStatus");
+  const ok = confirm(`以下の曲を登録一覧（songsシート）から削除しますか？\n\n曲名: ${trackName}\nアーティスト: ${artistName}`);
+  if (!ok) return;
+  st.textContent = `削除中 (${trackName})...`; st.className = "status";
+  try {
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "deleteSong", track_id: trackId })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "削除失敗");
+    if (!data.deleted) {
+      st.textContent = "対象曲が見つかりませんでした。";
+      st.className = "status err";
+      return;
+    }
+    st.textContent = `削除しました: ${trackName} / ${artistName}`;
+    st.className = "status ok";
+    await loadSongsFromGas();
+  } catch (e) {
+    st.textContent = `削除エラー: ${e.message}`;
+    st.className = "status err";
+  }
+}
+
 async function loadSongsFromGas() {
   try {
     const res = await fetch(`${GAS_URL}?action=list`);
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "取得失敗");
     allSongs = (data.songs || []).filter(s => s.preview_url && s.track_name);
-    const tset = new Set();
-    allSongs.forEach(s => (s.tags || []).forEach(t => tset.add(t)));
-    allTags = [...tset].sort();
-    renderTagChecks(latestRoom?.settings?.tags || []);
+    rebuildFilterOptions();
+    renderFilterChecks(latestRoom?.settings?.tags || []);
+    renderRegisterTagChips();
+    syncLibraryTagFilter();
     renderArtists(data.artists || []);
-    $("poolCountText").textContent = `曲数：${allSongs.length}曲 / タグ ${allTags.length}種`;
+    updatePoolCountText();
     $("sheetCountInfo").textContent = `登録済み曲数：${allSongs.length}曲`;
+    if (!$("view-library").classList.contains("hidden")) renderLibrary();
   } catch (e) {
     $("poolCountText").textContent = `曲数取得エラー: ${e.message}`;
     $("sheetCountInfo").textContent = "登録済み曲数：取得エラー";
+    $("registerTagChips").innerHTML = `<span class="small err">タグ取得エラー</span>`;
   }
 }
 
@@ -391,7 +635,7 @@ function renderArtists(artists) {
     span.textContent = a.artist_name;
     span.onclick = () => {
       $("searchWord").value = a.artist_name;
-      if (a.default_tags) $("tagsInput").value = a.default_tags;
+      if (a.default_tags) { $("tagsInput").value = a.default_tags; renderRegisterTagChips(); }
       searchItunes();
     };
     box.appendChild(span);
@@ -414,12 +658,6 @@ async function addArtist() {
     st.className = data.duplicate ? "status" : "status ok";
     if (!data.duplicate) { $("newArtistName").value = ""; $("newArtistTags").value = ""; loadSongsFromGas(); }
   } catch (e) { st.textContent = `エラー: ${e.message}`; st.className = "status err"; }
-}
-
-function appendTag(tag) {
-  const list = $("tagsInput").value.split(/[,、|]+/).map(s => s.trim()).filter(Boolean);
-  if (!list.includes(tag)) list.push(tag);
-  $("tagsInput").value = list.join(",");
 }
 
 function searchItunes() {
@@ -510,48 +748,52 @@ async function saveSelected() {
   } catch (e) { st.textContent = `エラー: ${e.message}`; st.className = "status err"; updateSaveBtn(); }
 }
 
-function renderTagChecks(checkedVals) {
+function renderFilterChecks(checkedVals) {
   const set = new Set(checkedVals || []);
-  const box = $("tagChecks");
-  box.innerHTML = "";
-  if (!allTags.length) { box.innerHTML = `<span class="small">タグ未登録</span>`; return; }
-  allTags.forEach(t => {
-    const lbl = document.createElement("label");
-    lbl.className = "tag-chip";
-    lbl.innerHTML = `<input type="checkbox" value="${escapeHtml(t)}" ${set.has(t) ? "checked" : ""}><span>${escapeHtml(t)}</span>`;
-    box.appendChild(lbl);
-  });
+  const tagBox = $("tagChecks"), artistBox = $("artistChecks");
+  tagBox.innerHTML = allTags.length
+    ? allTags.map(t => `<label class="tag-chip"><input type="checkbox" value="${escapeHtml(t)}" ${set.has(t) ? "checked" : ""}><span>${escapeHtml(t)}</span></label>`).join("")
+    : `<span class="small">タグ未登録</span>`;
+  artistBox.innerHTML = artistFilterTabs.length
+    ? artistFilterTabs.map(item => `<label class="tag-chip artist-chip"><input type="checkbox" value="${escapeHtml(item.key)}" ${set.has(item.key) ? "checked" : ""}><span>🎤 ${escapeHtml(item.artist)} (${item.count})</span></label>`).join("")
+    : `<span class="small">${artistMinCount}曲以上のアーティストはまだありません</span>`;
 }
 
 function readSettings() {
+  const checkedTags = [...document.querySelectorAll("#tagChecks input:checked")].map(i => i.value);
+  const checkedArtists = [...document.querySelectorAll("#artistChecks input:checked")].map(i => i.value);
   return {
-    mode: $("modeSelect").value, count: selectedCount,
+    mode: $("modeSelect").value, count: selectedCount, artistMinCount,
     yearFrom: $("yearFromInput").value ? Number($("yearFromInput").value) : null,
     yearTo: $("yearToInput").value ? Number($("yearToInput").value) : null,
     includeEmptyYear: $("emptyYearSelect").value === "1",
     basePts: Number($("basePtsInput").value) || 20, penalty: Number($("penaltyInput").value) || 0,
     bonus1: Number($("bonus1Input").value) || 0, bonus2: Number($("bonus2Input").value) || 0, bonus3: Number($("bonus3Input").value) || 0,
-    tags: [...document.querySelectorAll("#tagChecks input:checked")].map(i => i.value)
+    tags: [...checkedTags, ...checkedArtists]
   };
 }
+
 function applySettings(cfg) {
   if (!cfg) return;
   applyingRemote = true;
   $("modeSelect").value = cfg.mode || "intro";
   selectedCount = Number(cfg.count) || 10;
+  artistMinCount = Number(cfg.artistMinCount) || 10;
   document.querySelectorAll("#countTabs .count-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.count) === selectedCount));
+  document.querySelectorAll("#thresholdTabs .threshold-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.min) === artistMinCount));
   $("yearFromInput").value = cfg.yearFrom ?? ""; $("yearToInput").value = cfg.yearTo ?? "";
   $("emptyYearSelect").value = cfg.includeEmptyYear ? "1" : "0";
   $("basePtsInput").value = cfg.basePts ?? 20; $("penaltyInput").value = cfg.penalty ?? -10;
   $("bonus1Input").value = cfg.bonus1 ?? 20; $("bonus2Input").value = cfg.bonus2 ?? 10; $("bonus3Input").value = cfg.bonus3 ?? 5;
-  renderTagChecks(cfg.tags || []);
+  rebuildFilterOptions(); renderFilterChecks(cfg.tags || []); updatePoolCountText();
   $("introTagsWrap").classList.toggle("hidden", (cfg.mode || "intro") !== "intro");
   applyingRemote = false;
 }
-function filterSongs(cfg, extraTags = null) {
-  const tagSet = new Set((extraTags ?? (cfg.tags || [])).map(t => t.toLowerCase()));
+
+function filterSongs(cfg, extraFilters = null) {
+  const filters = extraFilters ?? (cfg.tags || []);
   return allSongs.filter(s => {
-    if (tagSet.size > 0 && !(s.tags || []).some(t => tagSet.has(t.toLowerCase()))) return false;
+    if (filters.length > 0 && !filters.some(key => matchSongByFilterKey(s, key))) return false;
     const y = s.release_year;
     if (cfg.yearFrom !== null || cfg.yearTo !== null) {
       if (y === null || y === undefined || y === "") return Boolean(cfg.includeEmptyYear);
@@ -561,6 +803,7 @@ function filterSongs(cfg, extraTags = null) {
     return true;
   });
 }
+
 function buildQuestion(target, pool, usedIds) {
   const tKey = normTitle(target.track_name);
   const dummies = [];
@@ -572,10 +815,11 @@ function buildQuestion(target, pool, usedIds) {
   usedIds.add(target.track_id);
   return { ...target, choices: shuffle([target.track_name, ...dummies.map(d => d.track_name)]) };
 }
+
 function buildPanelOptions(cfg, usedIds) {
-  const candidates = allTags.filter(t => filterSongs(cfg, [t]).some(s => !usedIds.has(s.track_id)));
-  return shuffle(candidates).slice(0, 5).map(tag => ({
-    tag, count: filterSongs(cfg, [tag]).filter(s => !usedIds.has(s.track_id)).length
+  const poolKeys = [...allTags, ...artistFilterTabs.map(x => x.key)];
+  return shuffle(poolKeys.filter(key => filterSongs(cfg, [key]).some(s => !usedIds.has(s.track_id)))).slice(0, 5).map(key => ({
+    tag: key, label: formatFilterLabel(key), count: filterSongs(cfg, [key]).filter(s => !usedIds.has(s.track_id)).length
   }));
 }
 
@@ -583,10 +827,20 @@ document.querySelectorAll("#countTabs .count-btn").forEach(btn => {
   btn.onclick = () => {
     if (latestRoom?.hostId !== uid) return;
     selectedCount = Number(btn.dataset.count);
-    applySettings(readSettings()); roomRef?.child("settings").set(readSettings());
+    const cfg = readSettings(); applySettings(cfg); roomRef?.child("settings").set(cfg);
   };
 });
-["modeSelect","yearFromInput","yearToInput","emptyYearSelect","basePtsInput","penaltyInput","bonus1Input","bonus2Input","bonus3Input","tagChecks"].forEach(id => {
+document.querySelectorAll("#thresholdTabs .threshold-btn").forEach(btn => {
+  btn.onclick = () => {
+    if (latestRoom?.hostId !== uid) return;
+    artistMinCount = Number(btn.dataset.min);
+    const cfg = readSettings(); rebuildFilterOptions();
+    const validArtistKeys = new Set(artistFilterTabs.map(x => x.key));
+    cfg.tags = (cfg.tags || []).filter(k => !k.startsWith(ARTIST_FILTER_PREFIX) || validArtistKeys.has(k));
+    applySettings(cfg); roomRef?.child("settings").set(cfg);
+  };
+});
+["modeSelect","yearFromInput","yearToInput","emptyYearSelect","basePtsInput","penaltyInput","bonus1Input","bonus2Input","bonus3Input","tagChecks","artistChecks"].forEach(id => {
   $(id).addEventListener("change", () => {
     if (applyingRemote || latestRoom?.hostId !== uid) return;
     const cfg = readSettings(); applySettings(cfg); roomRef?.child("settings").set(cfg);
@@ -600,40 +854,25 @@ async function ensureUid() {
   $("connStatus").textContent = `接続OK (${uid.slice(0,6)})`;
   return uid;
 }
-
 auth.signInAnonymously().then(cred => {
-  uid = cred.user.uid;
-  $("connStatus").textContent = `接続OK (${uid.slice(0,6)})`;
-  loadSongsFromGas();
-}).catch(err => {
-  $("connStatus").textContent = `認証エラー: ${err.message || err}`;
-});
+  uid = cred.user.uid; $("connStatus").textContent = `接続OK (${uid.slice(0,6)})`; loadSongsFromGas();
+}).catch(err => { $("connStatus").textContent = `認証エラー: ${err.message || err}`; });
 
 function attachRoom(code) {
   if (roomRef) roomRef.off();
   roomCode = code; roomRef = db.ref(`musicRooms/${code}`);
-  roomRef.on("value", snap => renderRoom(snap.val()), err => {
-    $("roomError").textContent = `同期エラー: ${err.message || err}`;
-  });
+  roomRef.on("value", snap => renderRoom(snap.val()), err => { $("roomError").textContent = `同期エラー: ${err.message || err}`; });
 }
 
 $("renameBtn").onclick = async () => {
-  try {
-    const id = await ensureUid();
-    if (roomRef) await roomRef.child(`players/${id}/name`).set($("nameInput").value.trim() || "プレイヤー");
-  } catch (e) { $("roomError").textContent = e.message || String(e); }
+  try { const id = await ensureUid(); if (roomRef) await roomRef.child(`players/${id}/name`).set($("nameInput").value.trim() || "プレイヤー"); }
+  catch (e) { $("roomError").textContent = e.message || String(e); }
 };
-
 $("createRoomBtn").onclick = async () => {
-  $("roomError").textContent = "";
-  const btn = $("createRoomBtn");
-  btn.disabled = true;
+  $("roomError").textContent = ""; const btn = $("createRoomBtn"); btn.disabled = true;
   try {
     const id = await ensureUid();
-    if ($("hostPassInput").value.trim() !== HOST_PASS) {
-      $("roomError").textContent = "作成PWが違います。";
-      return;
-    }
+    if ($("hostPassInput").value.trim() !== HOST_PASS) { $("roomError").textContent = "作成PWが違います。"; return; }
     const code = ($("roomInput").value.trim().toUpperCase()) || genCode();
     $("roomInput").value = code;
     await db.ref(`musicRooms/${code}`).set({
@@ -641,36 +880,23 @@ $("createRoomBtn").onclick = async () => {
       players: { [id]: { name: $("nameInput").value.trim() || "プレイヤー", score: 0 } }
     });
     attachRoom(code);
-  } catch (e) {
-    $("roomError").textContent = `ルーム作成エラー: ${e.message || e}`;
-  } finally {
-    btn.disabled = false;
-  }
+  } catch (e) { $("roomError").textContent = `ルーム作成エラー: ${e.message || e}`; }
+  finally { btn.disabled = false; }
 };
-
 $("joinRoomBtn").onclick = async () => {
   $("roomError").textContent = "";
   try {
-    const id = await ensureUid();
-    const code = $("roomInput").value.trim().toUpperCase();
+    const id = await ensureUid(); const code = $("roomInput").value.trim().toUpperCase();
     if (!code) { $("roomError").textContent = "部屋IDを入力してください。"; return; }
     const snap = await db.ref(`musicRooms/${code}`).get();
     if (!snap.exists()) { $("roomError").textContent = "ルームが見つかりません。"; return; }
-    await db.ref(`musicRooms/${code}/players/${id}`).update({
-      name: $("nameInput").value.trim() || "プレイヤー", score: snap.val().players?.[id]?.score || 0
-    });
+    await db.ref(`musicRooms/${code}/players/${id}`).update({ name: $("nameInput").value.trim() || "プレイヤー", score: snap.val().players?.[id]?.score || 0 });
     attachRoom(code);
-  } catch (e) {
-    $("roomError").textContent = `参加エラー: ${e.message || e}`;
-  }
+  } catch (e) { $("roomError").textContent = `参加エラー: ${e.message || e}`; }
 };
-
 $("leaveRoomBtn").onclick = async () => {
   if (!roomRef) return;
-  try {
-    const id = await ensureUid();
-    await roomRef.child(`players/${id}`).remove();
-  } catch (_) {}
+  try { const id = await ensureUid(); await roomRef.child(`players/${id}`).remove(); } catch (_) {}
   roomRef.off(); roomRef = null; roomCode = null; audioEl.pause(); renderRoom(null);
 };
 
@@ -678,7 +904,7 @@ $("startGameBtn").onclick = async () => {
   if (!roomRef || latestRoom?.hostId !== uid) return;
   $("lobbyError").textContent = "";
   if (!allSongs.length) await loadSongsFromGas();
-  const cfg = readSettings();
+  const cfg = readSettings(); artistMinCount = Number(cfg.artistMinCount) || 10; rebuildFilterOptions();
   const pids = Object.keys(latestRoom.players || {});
   const updates = { settings: cfg, phase: "playing", gameSeq: (latestRoom.gameSeq || 0) + 1 };
   pids.forEach(p => { updates[`players/${p}/score`] = 0; });
@@ -687,117 +913,73 @@ $("startGameBtn").onclick = async () => {
     const pool = filterSongs(cfg);
     if (!pool.length) { $("lobbyError").textContent = "条件に一致する曲が0曲です。"; return; }
     const deck = shuffle(pool).slice(0, cfg.count).map(t => buildQuestion(t, pool, usedIds));
-    updates.game = {
-      mode: "intro", total: deck.length, index: 0, deck, currentQuestion: deck[0],
-      answers: {}, answerSeq: 0, correctSeq: 0, audioState: { playId: `${updates.gameSeq}-0`, url: deck[0].preview_url, startedAt: Date.now() }
-    };
+    updates.game = { mode: "intro", total: deck.length, index: 0, deck, currentQuestion: deck[0], answers: {}, answerSeq: 0, correctSeq: 0, audioState: { playId: `${updates.gameSeq}-0`, url: deck[0].preview_url, startedAt: Date.now() } };
   } else {
-    updates.game = {
-      mode: "panel", total: cfg.count, index: 0, usedIds: [], stage: "pick",
-      pickerUid: pids[Math.floor(Math.random() * pids.length)] || uid,
-      panelOptions: buildPanelOptions(cfg, usedIds), currentQuestion: null, answers: {}, answerSeq: 0, correctSeq: 0, audioState: null
-    };
+    updates.game = { mode: "panel", total: cfg.count, index: 0, usedIds: [], stage: "pick", pickerUid: pids[Math.floor(Math.random() * pids.length)] || uid, panelOptions: buildPanelOptions(cfg, usedIds), currentQuestion: null, answers: {}, answerSeq: 0, correctSeq: 0, audioState: null };
   }
   await roomRef.update(updates);
 };
-
 $("abortBtn").onclick = () => roomRef && latestRoom?.hostId === uid && roomRef.update({ phase: "lobby" });
 $("backLobbyBtn").onclick = () => roomRef && latestRoom?.hostId === uid && roomRef.update({ phase: "lobby" });
-$("replayAudioBtn").onclick = () => {
-  if (!latestRoom?.game?.audioState?.url) return;
-  audioEl.pause(); audioEl.src = latestRoom.game.audioState.url; audioEl.currentTime = 0; audioEl.play().catch(() => {});
-};
+$("replayAudioBtn").onclick = () => { if (!latestRoom?.game?.audioState?.url) return; audioEl.pause(); audioEl.src = latestRoom.game.audioState.url; audioEl.currentTime = 0; audioEl.play().catch(() => {}); };
 
 function syncAudio(a) {
   if (!a?.url || !a?.playId || lastPlayedId === a.playId) return;
-  lastPlayedId = a.playId;
-  audioEl.pause(); audioEl.src = a.url;
+  lastPlayedId = a.playId; audioEl.pause(); audioEl.src = a.url;
   audioEl.currentTime = Math.min(25, Math.max(0, (Date.now() - (a.startedAt || Date.now())) / 1000));
   audioEl.play().catch(() => {});
 }
-
 function renderRoom(room) {
   latestRoom = room;
-  if (!room) {
-    ["lobby","play","result"].forEach(s => $("screen-" + s).classList.add("hidden"));
-    $("roleBadge").textContent = "未参加"; $("roleBadge").className = "badge"; $("leaveRoomBtn").disabled = true;
-    return;
-  }
+  if (!room) { ["lobby","play","result"].forEach(s => $("screen-" + s).classList.add("hidden")); $("roleBadge").textContent = "未参加"; $("roleBadge").className = "badge"; $("leaveRoomBtn").disabled = true; return; }
   const isHost = room.hostId === uid;
-  $("leaveRoomBtn").disabled = false;
-  $("roleBadge").textContent = isHost ? `ホスト (${roomCode})` : `参加者 (${roomCode})`;
-  $("roleBadge").className = isHost ? "badge ok" : "badge";
-  $("abortBtn").disabled = !isHost;
-
+  $("leaveRoomBtn").disabled = false; $("roleBadge").textContent = isHost ? `ホスト (${roomCode})` : `参加者 (${roomCode})`; $("roleBadge").className = isHost ? "badge ok" : "badge"; $("abortBtn").disabled = !isHost;
   if (room.phase === "lobby") {
-    audioEl.pause();
-    ["play","result"].forEach(s => $("screen-" + s).classList.add("hidden")); $("screen-lobby").classList.remove("hidden");
-    $("roomCodeText").textContent = roomCode;
-    $("hostNote").textContent = isHost ? "（設定・開始権限あり）" : "（閲覧のみ）";
+    audioEl.pause(); ["play","result"].forEach(s => $("screen-" + s).classList.add("hidden")); $("screen-lobby").classList.remove("hidden");
+    $("roomCodeText").textContent = roomCode; $("hostNote").textContent = isHost ? "（設定・開始権限あり）" : "（閲覧のみ）";
     if (room.settings) applySettings(room.settings);
     document.querySelectorAll("#settingsWrap input, #settingsWrap select, #settingsWrap button").forEach(el => el.disabled = !isHost);
     $("startGameBtn").disabled = !isHost;
-    $("playersBox").innerHTML = Object.entries(room.players || {}).map(([pid, p]) =>
-      `<div class="p-card"><div>${escapeHtml(p.name)} ${pid === room.hostId ? "👑" : ""}</div><div class="p-score">${p.score || 0}点</div></div>`
-    ).join("");
+    $("playersBox").innerHTML = Object.entries(room.players || {}).map(([pid, p]) => `<div class="p-card"><div>${escapeHtml(p.name)} ${pid === room.hostId ? "👑" : ""}</div><div class="p-score">${p.score || 0}点</div></div>`).join("");
     return;
   }
   if (room.phase === "result") {
-    audioEl.pause();
-    ["lobby","play"].forEach(s => $("screen-" + s).classList.add("hidden")); $("screen-result").classList.remove("hidden");
-    $("backLobbyBtn").disabled = !isHost;
+    audioEl.pause(); ["lobby","play"].forEach(s => $("screen-" + s).classList.add("hidden")); $("screen-result").classList.remove("hidden"); $("backLobbyBtn").disabled = !isHost;
     const ranked = Object.values(room.players || {}).sort((a,b) => (b.score||0) - (a.score||0));
     $("resultInfo").textContent = ranked.map((p, i) => `${i+1}位：${p.name} — ${p.score||0}点`).join("\n") || "結果なし";
     return;
   }
-  ["lobby","result"].forEach(s => $("screen-" + s).classList.add("hidden")); $("screen-play").classList.remove("hidden");
-  renderPlay(room, isHost);
+  ["lobby","result"].forEach(s => $("screen-" + s).classList.add("hidden")); $("screen-play").classList.remove("hidden"); renderPlay(room, isHost);
 }
-
 function renderPlay(room, isHost) {
   const g = room.game, cfg = room.settings || {}, players = room.players || {}, pids = Object.keys(players);
-  $("playScoreboard").innerHTML = pids.map(pid =>
-    `<div class="p-card ${g.stage === "pick" && g.pickerUid === pid ? "active" : ""}">
-      <div>${escapeHtml(players[pid].name)}</div><div class="p-score">${players[pid].score || 0}点</div>
-    </div>`
-  ).join("");
-
+  $("playScoreboard").innerHTML = pids.map(pid => `<div class="p-card ${g.stage === "pick" && g.pickerUid === pid ? "active" : ""}"><div>${escapeHtml(players[pid].name)}</div><div class="p-score">${players[pid].score || 0}点</div></div>`).join("");
   if (g.mode === "panel" && g.stage === "pick") {
     audioEl.pause(); $("panelPickBox").classList.remove("hidden"); $("questionBox").classList.add("hidden");
     const pickerName = players[g.pickerUid]?.name || "プレイヤー", isMyPick = g.pickerUid === uid;
     $("panelPickInfo").textContent = isMyPick ? `第${g.index + 1}/${g.total}問：次の5枠を選んでください` : `第${g.index + 1}/${g.total}問：${pickerName} さんが選択中...`;
     $("panelGrid").innerHTML = "";
     (g.panelOptions || []).forEach(opt => {
-      const btn = document.createElement("button");
-      btn.type = "button"; btn.className = "panel-pick"; btn.disabled = !isMyPick;
-      btn.innerHTML = `<strong>${escapeHtml(opt.tag)}</strong><span class="small">残り${opt.count}曲</span>`;
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "panel-pick"; btn.disabled = !isMyPick;
+      btn.innerHTML = `<strong>${escapeHtml(opt.label || opt.tag)}</strong><span class="small">残り${opt.count}曲</span>`;
       btn.onclick = async () => {
-        const usedIds = new Set(g.usedIds || []);
-        const pool = filterSongs(cfg, [opt.tag]);
+        const usedIds = new Set(g.usedIds || []); const pool = filterSongs(cfg, [opt.tag]);
         const target = (shuffle(pool.filter(s => !usedIds.has(s.track_id)))[0]) || shuffle(pool)[0];
         if (!target) return;
         const q = buildQuestion(target, pool, usedIds);
-        await roomRef.child("game").update({
-          stage: "question", currentQuestion: q, usedIds: [...usedIds], answers: {}, answerSeq: 0, correctSeq: 0,
-          audioState: { playId: `${room.gameSeq}-${g.index}-${Date.now()}`, url: q.preview_url, startedAt: Date.now() }
-        });
+        await roomRef.child("game").update({ stage: "question", currentQuestion: q, usedIds: [...usedIds], answers: {}, answerSeq: 0, correctSeq: 0, audioState: { playId: `${room.gameSeq}-${g.index}-${Date.now()}`, url: q.preview_url, startedAt: Date.now() } });
       };
       $("panelGrid").appendChild(btn);
     });
     return;
   }
-
   $("panelPickBox").classList.add("hidden"); $("questionBox").classList.remove("hidden");
-  const q = g.currentQuestion, answers = g.answers || {}, myAns = answers[uid];
-  const revealed = pids.length > 0 && pids.every(p => Boolean(answers[p]));
-  $("qProgressBadge").textContent = `第 ${g.index + 1} / ${g.total} 問`;
-  $("qTagBadge").textContent = (q.tags || []).join(" / ") || "タグなし";
+  const q = g.currentQuestion, answers = g.answers || {}, myAns = answers[uid], revealed = pids.length > 0 && pids.every(p => Boolean(answers[p]));
+  $("qProgressBadge").textContent = `第 ${g.index + 1} / ${g.total} 問`; $("qTagBadge").textContent = (q.tags || []).join(" / ") || "タグなし";
   syncAudio(g.audioState);
-
   $("choicesBox").innerHTML = "";
   (q.choices || []).forEach(ch => {
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "choice-btn"; btn.textContent = ch;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "choice-btn"; btn.textContent = ch;
     if (revealed && ch === q.track_name) btn.classList.add("ok");
     if (myAns && myAns.choice === ch && ch !== q.track_name) btn.classList.add("ng");
     btn.disabled = Boolean(myAns) || revealed;
@@ -813,26 +995,16 @@ function renderPlay(room, isHost) {
         const bonuses = [cfg.bonus1 ?? 20, cfg.bonus2 ?? 10, cfg.bonus3 ?? 5];
         delta = (cfg.basePts ?? 20) + (rank <= 3 ? (bonuses[rank - 1] || 0) : 0);
       }
-      await roomRef.update({
-        [`game/answers/${uid}`]: { name: players[uid]?.name || "名無し", choice: ch, ok, order, rank, delta },
-        [`players/${uid}/score`]: (players[uid]?.score || 0) + delta
-      });
+      await roomRef.update({ [`game/answers/${uid}`]: { name: players[uid]?.name || "名無し", choice: ch, ok, order, rank, delta }, [`players/${uid}/score`]: (players[uid]?.score || 0) + delta });
     };
     $("choicesBox").appendChild(btn);
   });
-
   if (revealed) {
-    audioEl.pause();
-    $("revealBox").classList.remove("hidden");
-    $("revealArt").src = q.artwork_url || ""; $("revealTitle").textContent = q.track_name;
-    $("revealArtist").textContent = q.artist_name; $("revealMeta").textContent = q.release_year ? `発売年: ${q.release_year}` : "";
+    audioEl.pause(); $("revealBox").classList.remove("hidden");
+    $("revealArt").src = q.artwork_url || ""; $("revealTitle").textContent = q.track_name; $("revealArtist").textContent = q.artist_name; $("revealMeta").textContent = q.release_year ? `発売年: ${q.release_year}` : "";
     const sorted = Object.entries(answers).map(([pid, a]) => ({ pid, ...a })).sort((a,b) => a.order - b.order);
-    $("logBox").classList.remove("hidden");
-    $("logBox").innerHTML = sorted.map(a =>
-      `<div>${a.order}番 ${escapeHtml(a.name)}：${a.ok ? `〇正解（${a.rank}位 / +${a.delta}点）` : `×不正解（${a.delta}点）`}</div>`
-    ).join("");
-    const winner = sorted.find(a => a.ok && a.rank === 1);
-    const isLast = g.index + 1 >= g.total;
+    $("logBox").classList.remove("hidden"); $("logBox").innerHTML = sorted.map(a => `<div>${a.order}番 ${escapeHtml(a.name)}：${a.ok ? `〇正解（${a.rank}位 / +${a.delta}点）` : `×不正解（${a.delta}点）`}</div>`).join("");
+    const winner = sorted.find(a => a.ok && a.rank === 1), isLast = g.index + 1 >= g.total;
     $("nextRoundBtn").classList.remove("hidden"); $("nextRoundBtn").disabled = !isHost;
     $("nextRoundBtn").textContent = isLast ? "最終結果へ（ホストのみ）" : "次の問題へ（ホストのみ）";
     $("nextRoundBtn").onclick = async () => {
@@ -841,20 +1013,12 @@ function renderPlay(room, isHost) {
       const nextIdx = g.index + 1;
       if (g.mode === "intro") {
         const nextQ = g.deck[nextIdx];
-        await roomRef.child("game").update({
-          index: nextIdx, currentQuestion: nextQ, answers: {}, answerSeq: 0, correctSeq: 0,
-          audioState: { playId: `${room.gameSeq}-${nextIdx}-${Date.now()}`, url: nextQ.preview_url, startedAt: Date.now() }
-        });
+        await roomRef.child("game").update({ index: nextIdx, currentQuestion: nextQ, answers: {}, answerSeq: 0, correctSeq: 0, audioState: { playId: `${room.gameSeq}-${nextIdx}-${Date.now()}`, url: nextQ.preview_url, startedAt: Date.now() } });
       } else {
-        await roomRef.child("game").update({
-          index: nextIdx, stage: "pick", pickerUid: winner ? winner.pid : (pids[Math.floor(Math.random() * pids.length)] || uid),
-          panelOptions: buildPanelOptions(cfg, new Set(g.usedIds || [])), currentQuestion: null, answers: {}, answerSeq: 0, correctSeq: 0, audioState: null
-        });
+        await roomRef.child("game").update({ index: nextIdx, stage: "pick", pickerUid: winner ? winner.pid : (pids[Math.floor(Math.random() * pids.length)] || uid), panelOptions: buildPanelOptions(cfg, new Set(g.usedIds || [])), currentQuestion: null, answers: {}, answerSeq: 0, correctSeq: 0, audioState: null });
       }
     };
-  } else {
-    $("revealBox").classList.add("hidden"); $("logBox").classList.add("hidden"); $("nextRoundBtn").classList.add("hidden");
-  }
+  } else { $("revealBox").classList.add("hidden"); $("logBox").classList.add("hidden"); $("nextRoundBtn").classList.add("hidden"); }
 }
 </script>
 </body>

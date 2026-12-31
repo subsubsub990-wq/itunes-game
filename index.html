@@ -48,6 +48,11 @@
     button.success { background: var(--accent-2); color: #052e16; }
     button.danger { background: rgba(239,68,68,0.2); color: #fecaca; border: 1px solid rgba(239,68,68,0.6); }
     button.mini { padding: 4px 10px; font-size: 0.78rem; }
+    .toggle-inline {
+      display: inline-flex; align-items: center; gap: 6px; margin: 0;
+      font-size: 0.84rem; color: #e2e8f0; cursor: pointer; user-select: none;
+    }
+    .toggle-inline input { width: auto; margin: 0; }
     .count-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
     .threshold-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 300px; }
     .count-btn, .threshold-btn { padding: 7px 4px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
@@ -293,7 +298,13 @@
     </section>
 
     <section class="card">
-      <strong>2. iTunes検索 ＆ 保存時に付けるタグ</strong>
+      <div class="row" style="justify-content:space-between;">
+        <strong>2. iTunes検索 ＆ 保存時に付けるタグ</strong>
+        <label class="toggle-inline">
+          <input type="checkbox" id="excludeRegisteredChk" checked onchange="applyCandidateFilter()">
+          <span>登録済みを除外</span>
+        </label>
+      </div>
       <div class="row" style="margin-top:8px;">
         <input type="text" id="searchWord" placeholder="例: BUMP OF CHICKEN / アニメOP" style="flex:2; min-width:220px;" onkeydown="if(event.key==='Enter') searchItunes()">
         <input type="number" id="limitInput" value="25" min="5" max="100" style="width:82px;">
@@ -374,7 +385,7 @@ let uid = null, roomCode = null, roomRef = null, latestRoom = null;
 let allSongs = [], allTags = [], artistFilterTabs = [];
 let selectedCount = 10, artistMinCount = 10, applyingRemote = false;
 let audioEl = new Audio(), lastPlayedId = "";
-let candidates = [], currentSearchWord = "", previewAudio = new Audio(), playingTrackId = null;
+let rawCandidates = [], candidates = [], currentSearchWord = "", previewAudio = new Audio(), playingTrackId = null;
 
 function switchMainTab(tab) {
   $("view-quiz").classList.toggle("hidden", tab !== "quiz");
@@ -401,6 +412,9 @@ function shuffle(arr) {
 }
 function normTitle(s) {
   return String(s || "").normalize("NFKC").toLowerCase().replace(/[\s\-‐–—―ー()（）【】\[\]]+/g, "");
+}
+function songMatchKey(trackName, artistName) {
+  return `${normTitle(trackName)}::${normTitle(artistName)}`;
 }
 function genCode() {
   const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -618,6 +632,7 @@ async function loadSongsFromGas() {
     updatePoolCountText();
     $("sheetCountInfo").textContent = `登録済み曲数：${allSongs.length}曲`;
     if (!$("view-library").classList.contains("hidden")) renderLibrary();
+    if (rawCandidates.length) applyCandidateFilter();
   } catch (e) {
     $("poolCountText").textContent = `曲数取得エラー: ${e.message}`;
     $("sheetCountInfo").textContent = "登録済み曲数：取得エラー";
@@ -676,12 +691,34 @@ function searchItunes() {
 
 function handleItunesResults(data) {
   const raw = (data && data.results) || [];
-  candidates = raw.filter(t => t.previewUrl && t.trackId).map(t => ({
+  rawCandidates = raw.filter(t => t.previewUrl && t.trackId).map(t => ({
     checked: false, track_id: String(t.trackId), track_name: t.trackName || "", artist_name: t.artistName || "",
     release_year: (String(t.releaseDate || "").match(/^(\d{4})/) || [])[1] || "",
     preview_url: t.previewUrl, artwork_url: (t.artworkUrl100 || "").replace("100x100", "300x300")
   }));
-  $("searchStatus").textContent = `試聴可能な候補が ${candidates.length} 件見つかりました。`;
+  applyCandidateFilter();
+}
+
+function applyCandidateFilter() {
+  const excludeRegistered = $("excludeRegisteredChk")?.checked ?? true;
+  const regIds = new Set(allSongs.map(s => String(s.track_id || "").trim()).filter(Boolean));
+  const regKeys = new Set(allSongs.map(s => songMatchKey(s.track_name, s.artist_name)));
+
+  let excludedCount = 0;
+  candidates = rawCandidates.filter(c => {
+    if (!excludeRegistered) return true;
+    const isReg = regIds.has(c.track_id) || regKeys.has(songMatchKey(c.track_name, c.artist_name));
+    if (isReg) { excludedCount++; return false; }
+    return true;
+  });
+
+  if (!rawCandidates.length) {
+    $("searchStatus").textContent = "試聴可能な候補が 0 件見つかりました。";
+  } else if (excludeRegistered) {
+    $("searchStatus").textContent = `候補 ${candidates.length} 件を表示（登録済み除外: ${excludedCount} 件 / 全 ${rawCandidates.length} 件）`;
+  } else {
+    $("searchStatus").textContent = `候補 ${candidates.length} 件を表示（登録済み除外OFF）`;
+  }
   renderResults();
 }
 
@@ -742,9 +779,9 @@ async function saveSelected() {
     if (!data.ok) throw new Error(data.error || "保存失敗");
     st.textContent = `保存完了！ 新規:${data.inserted} / マージ:${data.merged} / スキップ:${data.skipped}`;
     st.className = "status ok";
-    candidates.forEach(c => c.checked = false);
-    renderResults();
-    loadSongsFromGas();
+    const savedIds = new Set(picked.map(c => c.track_id));
+    rawCandidates = rawCandidates.filter(c => !savedIds.has(c.track_id));
+    await loadSongsFromGas();
   } catch (e) { st.textContent = `エラー: ${e.message}`; st.className = "status err"; updateSaveBtn(); }
 }
 

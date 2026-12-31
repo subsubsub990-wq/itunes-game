@@ -178,7 +178,7 @@
             <label for="modeSelect">ゲームモード</label>
             <select id="modeSelect">
               <option value="intro">イントロクイズ（開始時にタグ/アーティスト選択）</option>
-              <option value="panel">パネルイントロ（毎問5択から勝者が選択）</option>
+              <option value="panel">パネルイントロ（選択枠から最大5択／未選択＝全枠）</option>
             </select>
           </div>
           <div><label for="yearFromInput">発売年（開始年）</label><input type="number" id="yearFromInput" placeholder="例: 2000"></div>
@@ -225,7 +225,7 @@
 
         <div id="introTagsWrap" class="stack">
           <div class="filter-group">
-            <label>① タグで選ぶ（複数選択＝和集合・ID重複排除／未選択＝条件なし）</label>
+            <label id="tagChecksLabel">① タグで選ぶ（複数選択＝和集合・ID重複排除／未選択＝条件なし）</label>
             <div id="tagChecks" class="tag-box"></div>
           </div>
           <div class="filter-group">
@@ -243,7 +243,7 @@
       <div id="playScoreboard" class="scoreboard"></div>
 
       <div id="panelPickBox" class="stack hidden">
-        <div class="info" id="panelPickInfo">次の5枠から選んでください</div>
+        <div class="info" id="panelPickInfo">次のパネルを選んでください</div>
         <div id="panelGrid" class="panel-grid"></div>
       </div>
 
@@ -454,10 +454,20 @@ function matchSongByFilterKey(song, key) {
   return (song.tags || []).some(t => t.toLowerCase() === key.toLowerCase());
 }
 
+function updateModeFilterLabels(mode) {
+  if (mode === "panel") {
+    $("tagChecksLabel").textContent = "① タグで選ぶ（パネル候補：未選択＝全タグ／選択＝選んだ中から最大5択・残り0は自動除外）";
+    $("artistChecksLabel").textContent = `② アーティストで選ぶ（${artistMinCount}曲以上・パネル候補にも反映）`;
+  } else {
+    $("tagChecksLabel").textContent = "① タグで選ぶ（複数選択＝和集合・ID重複排除／未選択＝条件なし）";
+    $("artistChecksLabel").textContent = `② アーティストで選ぶ（${artistMinCount}曲以上）`;
+  }
+}
+
 function updatePoolCountText() {
   $("poolCountText").textContent =
     `曲数：${allSongs.length}曲 / タグ ${allTags.length}種 / アーティスト(${artistMinCount}+) ${artistFilterTabs.length}組`;
-  $("artistChecksLabel").textContent = `② アーティストで選ぶ（${artistMinCount}曲以上）`;
+  updateModeFilterLabels($("modeSelect").value);
 }
 
 function parseTagsInput() {
@@ -823,7 +833,7 @@ function applySettings(cfg) {
   $("basePtsInput").value = cfg.basePts ?? 20; $("penaltyInput").value = cfg.penalty ?? -10;
   $("bonus1Input").value = cfg.bonus1 ?? 20; $("bonus2Input").value = cfg.bonus2 ?? 10; $("bonus3Input").value = cfg.bonus3 ?? 5;
   rebuildFilterOptions(); renderFilterChecks(cfg.tags || []); updatePoolCountText();
-  $("introTagsWrap").classList.toggle("hidden", (cfg.mode || "intro") !== "intro");
+  $("introTagsWrap").classList.remove("hidden");
   applyingRemote = false;
 }
 
@@ -854,10 +864,19 @@ function buildQuestion(target, pool, usedIds) {
 }
 
 function buildPanelOptions(cfg, usedIds) {
-  const poolKeys = [...allTags, ...artistFilterTabs.map(x => x.key)];
-  return shuffle(poolKeys.filter(key => filterSongs(cfg, [key]).some(s => !usedIds.has(s.track_id)))).slice(0, 5).map(key => ({
-    tag: key, label: formatFilterLabel(key), count: filterSongs(cfg, [key]).filter(s => !usedIds.has(s.track_id)).length
-  }));
+  const selectedKeys = (cfg.tags || []).filter(Boolean);
+  const poolKeys = selectedKeys.length > 0
+    ? selectedKeys
+    : [...allTags, ...artistFilterTabs.map(x => x.key)];
+
+  const available = poolKeys
+    .map(key => {
+      const rem = filterSongs(cfg, [key]).filter(s => !usedIds.has(s.track_id)).length;
+      return { tag: key, label: formatFilterLabel(key), count: rem };
+    })
+    .filter(opt => opt.count > 0);
+
+  return shuffle(available).slice(0, 5);
 }
 
 document.querySelectorAll("#countTabs .count-btn").forEach(btn => {
@@ -952,7 +971,9 @@ $("startGameBtn").onclick = async () => {
     const deck = shuffle(pool).slice(0, cfg.count).map(t => buildQuestion(t, pool, usedIds));
     updates.game = { mode: "intro", total: deck.length, index: 0, deck, currentQuestion: deck[0], answers: {}, answerSeq: 0, correctSeq: 0, audioState: { playId: `${updates.gameSeq}-0`, url: deck[0].preview_url, startedAt: Date.now() } };
   } else {
-    updates.game = { mode: "panel", total: cfg.count, index: 0, usedIds: [], stage: "pick", pickerUid: pids[Math.floor(Math.random() * pids.length)] || uid, panelOptions: buildPanelOptions(cfg, usedIds), currentQuestion: null, answers: {}, answerSeq: 0, correctSeq: 0, audioState: null };
+    const panelOptions = buildPanelOptions(cfg, usedIds);
+    if (!panelOptions.length) { $("lobbyError").textContent = "選択した条件で出題できるパネルがありません。"; return; }
+    updates.game = { mode: "panel", total: cfg.count, index: 0, usedIds: [], stage: "pick", pickerUid: pids[Math.floor(Math.random() * pids.length)] || uid, panelOptions, currentQuestion: null, answers: {}, answerSeq: 0, correctSeq: 0, audioState: null };
   }
   await roomRef.update(updates);
 };
@@ -994,14 +1015,21 @@ function renderPlay(room, isHost) {
   if (g.mode === "panel" && g.stage === "pick") {
     audioEl.pause(); $("panelPickBox").classList.remove("hidden"); $("questionBox").classList.add("hidden");
     const pickerName = players[g.pickerUid]?.name || "プレイヤー", isMyPick = g.pickerUid === uid;
-    $("panelPickInfo").textContent = isMyPick ? `第${g.index + 1}/${g.total}問：次の5枠を選んでください` : `第${g.index + 1}/${g.total}問：${pickerName} さんが選択中...`;
+    const opts = g.panelOptions || [];
+    $("panelPickInfo").textContent = isMyPick
+      ? `第${g.index + 1}/${g.total}問：次の${opts.length}枠から選んでください`
+      : `第${g.index + 1}/${g.total}問：${pickerName} さんが選択中...`;
     $("panelGrid").innerHTML = "";
-    (g.panelOptions || []).forEach(opt => {
+    if (!opts.length) {
+      $("panelGrid").innerHTML = `<div class="small">出題可能な残りパネルがありません。強制終了して設定を見直してください。</div>`;
+      return;
+    }
+    opts.forEach(opt => {
       const btn = document.createElement("button"); btn.type = "button"; btn.className = "panel-pick"; btn.disabled = !isMyPick;
       btn.innerHTML = `<strong>${escapeHtml(opt.label || opt.tag)}</strong><span class="small">残り${opt.count}曲</span>`;
       btn.onclick = async () => {
         const usedIds = new Set(g.usedIds || []); const pool = filterSongs(cfg, [opt.tag]);
-        const target = (shuffle(pool.filter(s => !usedIds.has(s.track_id)))[0]) || shuffle(pool)[0];
+        const target = shuffle(pool.filter(s => !usedIds.has(s.track_id)))[0];
         if (!target) return;
         const q = buildQuestion(target, pool, usedIds);
         await roomRef.child("game").update({ stage: "question", currentQuestion: q, usedIds: [...usedIds], answers: {}, answerSeq: 0, correctSeq: 0, audioState: { playId: `${room.gameSeq}-${g.index}-${Date.now()}`, url: q.preview_url, startedAt: Date.now() } });

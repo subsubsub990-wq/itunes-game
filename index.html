@@ -302,10 +302,16 @@
     <section class="card">
       <div class="row" style="justify-content:space-between;">
         <strong>2. iTunes検索 ＆ 保存時に付けるタグ・備考</strong>
-        <label class="toggle-inline">
-          <input type="checkbox" id="excludeRegisteredChk" checked onchange="applyCandidateFilter()">
-          <span>登録済みを除外</span>
-        </label>
+        <div class="row">
+          <label class="toggle-inline">
+            <input type="checkbox" id="excludeRegisteredChk" checked onchange="applyCandidateFilter()">
+            <span>登録済みを除外</span>
+          </label>
+          <label class="toggle-inline">
+            <input type="checkbox" id="excludeNoSongsChk" checked onchange="applyCandidateFilter()">
+            <span>除外対象を除外</span>
+          </label>
+        </div>
       </div>
       <div class="row" style="margin-top:8px;">
         <input type="text" id="searchWord" placeholder="例: BUMP OF CHICKEN / 〇〇 OP" style="flex:2; min-width:220px;" onkeydown="if(event.key==='Enter') searchItunes()">
@@ -391,7 +397,7 @@ const db = firebase.database();
 const $ = id => document.getElementById(id);
 
 let uid = null, roomCode = null, roomRef = null, latestRoom = null;
-let allSongs = [], allTags = [], artistFilterTabs = [];
+let allSongs = [], noSongs = [], allTags = [], tagCounts = new Map(), artistFilterTabs = [];
 let selectedCount = 10, artistMinCount = 10, applyingRemote = false;
 let audioEl = new Audio(), lastPlayedId = "";
 let rawCandidates = [], candidates = [], currentSearchWord = "", previewAudio = new Audio(), playingTrackId = null;
@@ -442,14 +448,14 @@ $("unlockAudioBtn").onclick = () => {
 };
 
 function rebuildFilterOptions() {
-  const tagSet = new Set();
+  tagCounts = new Map();
   const artistCounts = new Map();
   allSongs.forEach(s => {
-    (s.tags || []).forEach(t => tagSet.add(t));
+    (s.tags || []).forEach(t => tagCounts.set(t, (tagCounts.get(t) || 0) + 1));
     const artist = String(s.artist_name || "").trim();
     if (artist) artistCounts.set(artist, (artistCounts.get(artist) || 0) + 1);
   });
-  allTags = [...tagSet].sort((a, b) => a.localeCompare(b, "ja"));
+  allTags = [...tagCounts.keys()].sort((a, b) => a.localeCompare(b, "ja"));
   artistFilterTabs = [...artistCounts.entries()]
     .filter(([, count]) => count >= artistMinCount)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"))
@@ -656,13 +662,14 @@ async function loadSongsFromGas() {
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "取得失敗");
     allSongs = (data.songs || []).filter(s => s.preview_url && s.track_name);
+    noSongs = data.nosongs || [];
     rebuildFilterOptions();
     renderFilterChecks(latestRoom?.settings?.tags || []);
     renderRegisterTagChips();
     syncLibraryTagFilter();
     renderArtists(data.artists || []);
     updatePoolCountText();
-    $("sheetCountInfo").textContent = `登録済み曲数：${allSongs.length}曲`;
+    $("sheetCountInfo").textContent = `登録済み：${allSongs.length}曲 / 除外：${noSongs.length}曲`;
     if (!$("view-library").classList.contains("hidden")) renderLibrary();
     if (rawCandidates.length) applyCandidateFilter();
   } catch (e) {
@@ -737,25 +744,65 @@ function handleItunesResults(data) {
 
 function applyCandidateFilter() {
   const excludeRegistered = $("excludeRegisteredChk")?.checked ?? true;
+  const excludeNoSongs = $("excludeNoSongsChk")?.checked ?? true;
   const regIds = new Set(allSongs.map(s => String(s.track_id || "").trim()).filter(Boolean));
   const regKeys = new Set(allSongs.map(s => songMatchKey(s.track_name, s.artist_name)));
+  const noIds = new Set(noSongs.map(s => String(s.track_id || "").trim()).filter(Boolean));
+  const noKeys = new Set(noSongs.map(s => songMatchKey(s.track_name, s.artist_name)));
 
-  let excludedCount = 0;
+  let excludedReg = 0, excludedNo = 0;
   candidates = rawCandidates.filter(c => {
-    if (!excludeRegistered) return true;
-    const isReg = regIds.has(c.track_id) || regKeys.has(songMatchKey(c.track_name, c.artist_name));
-    if (isReg) { excludedCount++; return false; }
+    const k = songMatchKey(c.track_name, c.artist_name);
+    if (excludeRegistered && (regIds.has(c.track_id) || regKeys.has(k))) { excludedReg++; return false; }
+    if (excludeNoSongs && (noIds.has(c.track_id) || noKeys.has(k))) { excludedNo++; return false; }
     return true;
   });
 
   if (!rawCandidates.length) {
     $("searchStatus").textContent = "試聴可能な候補が 0 件見つかりました。";
-  } else if (excludeRegistered) {
-    $("searchStatus").textContent = `候補 ${candidates.length} 件を表示（登録済み除外: ${excludedCount} 件 / 全 ${rawCandidates.length} 件）`;
   } else {
-    $("searchStatus").textContent = `候補 ${candidates.length} 件を表示（登録済み除外OFF）`;
+    const parts = [];
+    if (excludeRegistered) parts.push(`登録済み除外:${excludedReg}`);
+    if (excludeNoSongs) parts.push(`除外対象:${excludedNo}`);
+    const note = parts.length ? `（${parts.join(" / ")} / 全${rawCandidates.length}件）` : `（除外OFF / 全${rawCandidates.length}件）`;
+    $("searchStatus").textContent = `候補 ${candidates.length} 件を表示 ${note}`;
   }
   renderResults();
+}
+
+async function markNoSong(idx) {
+  const c = candidates[idx];
+  if (!c) return;
+  const payload = {
+    track_id: c.track_id,
+    tags: $("tagsInput").value.trim(),
+    note: $("noteInput").value.trim(),
+    search_word: currentSearchWord,
+    release_year: c.release_year,
+    track_name: c.track_name,
+    artist_name: c.artist_name,
+    preview_url: c.preview_url,
+    artwork_url: c.artwork_url
+  };
+  noSongs.push({ track_id: c.track_id, track_name: c.track_name, artist_name: c.artist_name });
+  rawCandidates = rawCandidates.filter(r => r.track_id !== c.track_id);
+  applyCandidateFilter();
+  $("saveStatus").textContent = `除外登録中: ${c.track_name}`;
+  $("saveStatus").className = "status";
+  try {
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "addNoSong", item: payload })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "除外登録失敗");
+    $("saveStatus").textContent = `除外登録完了: ${c.track_name}（nosongs計 ${noSongs.length}曲）`;
+    $("saveStatus").className = "status ok";
+  } catch (e) {
+    $("saveStatus").textContent = `除外登録エラー: ${e.message}`;
+    $("saveStatus").className = "status err";
+  }
 }
 
 function renderResults() {
@@ -773,6 +820,7 @@ function renderResults() {
       <div class="row">
         <input type="number" class="year-input" value="${escapeHtml(c.release_year)}" oninput="candidates[${idx}].release_year=this.value">
         <button type="button" class="secondary mini" onclick="togglePreview('${escapeHtml(c.track_id)}','${escapeHtml(c.preview_url)}')">${isPlaying ? "停止" : "試聴"}</button>
+        <button type="button" class="danger mini" onclick="markNoSong(${idx})">今後表示しない</button>
       </div>`;
     list.appendChild(row);
   });
@@ -826,7 +874,7 @@ function renderFilterChecks(checkedVals) {
   const set = new Set(checkedVals || []);
   const tagBox = $("tagChecks"), artistBox = $("artistChecks");
   tagBox.innerHTML = allTags.length
-    ? allTags.map(t => `<label class="tag-chip"><input type="checkbox" value="${escapeHtml(t)}" ${set.has(t) ? "checked" : ""}><span>${escapeHtml(t)}</span></label>`).join("")
+    ? allTags.map(t => `<label class="tag-chip"><input type="checkbox" value="${escapeHtml(t)}" ${set.has(t) ? "checked" : ""}><span>${escapeHtml(t)} (${tagCounts.get(t) || 0})</span></label>`).join("")
     : `<span class="small">タグ未登録</span>`;
   artistBox.innerHTML = artistFilterTabs.length
     ? artistFilterTabs.map(item => `<label class="tag-chip artist-chip"><input type="checkbox" value="${escapeHtml(item.key)}" ${set.has(item.key) ? "checked" : ""}><span>🎤 ${escapeHtml(item.artist)} (${item.count})</span></label>`).join("")

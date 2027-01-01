@@ -315,7 +315,7 @@
       </div>
       <div class="row" style="margin-top:8px;">
         <input type="text" id="searchWord" placeholder="例: BUMP OF CHICKEN / 〇〇 OP" style="flex:2; min-width:220px;" onkeydown="if(event.key==='Enter') searchItunes()">
-        <input type="number" id="limitInput" value="25" min="5" max="100" style="width:82px;">
+        <input type="number" id="limitInput" value="25" min="5" max="200" style="width:82px;">
         <button type="button" onclick="searchItunes()">検索</button>
       </div>
       <div style="margin-top:10px;">
@@ -716,7 +716,7 @@ async function addArtist() {
 
 function searchItunes() {
   const term = $("searchWord").value.trim();
-  const limit = Math.max(5, Math.min(100, Number($("limitInput").value) || 25));
+  const limit = Math.max(5, Math.min(200, Number($("limitInput").value) || 25));
   if (!term) { $("searchStatus").textContent = "検索ワードを入力してください。"; return; }
   previewAudio.pause(); playingTrackId = null;
   currentSearchWord = term;

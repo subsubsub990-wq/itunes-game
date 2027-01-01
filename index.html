@@ -95,6 +95,7 @@
       border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-top: 10px;
     }
     .reveal-box img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }
+    .reveal-note { margin-top: 4px; font-size: 0.85rem; color: #fde68a; font-weight: 700; }
     .log-box { margin-top: 8px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem; }
     .info { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font-size: 0.85rem; color: #bae6fd; white-space: pre-line; }
     .list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
@@ -103,7 +104,7 @@
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
     }
     .song-row {
-      display: grid; grid-template-columns: 1.5fr 1.2fr 74px 1.6fr auto; gap: 8px; align-items: center;
+      display: grid; grid-template-columns: 1.4fr 1.1fr 68px 1.3fr 1.3fr auto; gap: 8px; align-items: center;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
     }
     .song-edit-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; }
@@ -116,8 +117,8 @@
     .err { color: #fca5a5; font-weight: 700; font-size: 0.86rem; }
     .small { font-size: 0.78rem; color: var(--muted); }
     .hidden { display: none; }
-    @media (max-width: 720px) {
-      .song-row { grid-template-columns: 1fr 74px; }
+    @media (max-width: 820px) {
+      .song-row { grid-template-columns: 1fr 68px; }
     }
   </style>
 </head>
@@ -261,6 +262,7 @@
             <div style="font-weight:800; font-size:1.05rem;" id="revealTitle"></div>
             <div class="small" id="revealArtist"></div>
             <div class="small" id="revealMeta"></div>
+            <div class="reveal-note hidden" id="revealNote"></div>
           </div>
         </div>
         <div id="logBox" class="log-box hidden"></div>
@@ -299,14 +301,14 @@
 
     <section class="card">
       <div class="row" style="justify-content:space-between;">
-        <strong>2. iTunes検索 ＆ 保存時に付けるタグ</strong>
+        <strong>2. iTunes検索 ＆ 保存時に付けるタグ・備考</strong>
         <label class="toggle-inline">
           <input type="checkbox" id="excludeRegisteredChk" checked onchange="applyCandidateFilter()">
           <span>登録済みを除外</span>
         </label>
       </div>
       <div class="row" style="margin-top:8px;">
-        <input type="text" id="searchWord" placeholder="例: BUMP OF CHICKEN / アニメOP" style="flex:2; min-width:220px;" onkeydown="if(event.key==='Enter') searchItunes()">
+        <input type="text" id="searchWord" placeholder="例: BUMP OF CHICKEN / 〇〇 OP" style="flex:2; min-width:220px;" onkeydown="if(event.key==='Enter') searchItunes()">
         <input type="number" id="limitInput" value="25" min="5" max="100" style="width:82px;">
         <button type="button" onclick="searchItunes()">検索</button>
       </div>
@@ -318,6 +320,13 @@
         </div>
         <div class="chip-wrap" id="registerTagChips" style="margin-top:6px;">
           <span class="small">登録済みタグを読み込み中...</span>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="noteInput">備考（一括保存・答え合わせ時に表示／検索語からOP・ED・CM等を下書き自動入力）</label>
+        <div class="row">
+          <input type="text" id="noteInput" placeholder="例: 〇〇のOP / △△のCM曲" style="flex:1; min-width:240px;">
+          <button type="button" class="secondary mini" onclick="$('noteInput').value=''">クリア</button>
         </div>
       </div>
       <div class="status" id="searchStatus"></div>
@@ -340,14 +349,14 @@
   <div id="view-library" class="stack hidden">
     <section class="card stack">
       <div class="row" style="justify-content:space-between;">
-        <strong>登録済み楽曲一覧（タグのその場編集・削除可）</strong>
+        <strong>登録済み楽曲一覧（タグ・備考のその場編集・削除可）</strong>
         <div class="row">
           <span class="small" id="libCountText">0曲</span>
           <button type="button" class="secondary mini" onclick="loadSongsFromGas()">再読み込み</button>
         </div>
       </div>
       <div class="row">
-        <input type="text" id="libSearchInput" placeholder="曲名・アーティスト名・タグで絞り込み" style="flex:1; min-width:220px;" oninput="renderLibrary()">
+        <input type="text" id="libSearchInput" placeholder="曲名・アーティスト名・タグ・備考で絞り込み" style="flex:1; min-width:220px;" oninput="renderLibrary()">
         <select id="libTagFilter" style="width:190px;" onchange="renderLibrary()">
           <option value="">すべてのタグ</option>
         </select>
@@ -415,6 +424,12 @@ function normTitle(s) {
 }
 function songMatchKey(trackName, artistName) {
   return `${normTitle(trackName)}::${normTitle(artistName)}`;
+}
+function suggestNoteFromSearchWord(term) {
+  const t = String(term || "").trim();
+  if (!t) return "";
+  if (/(OP|ED|CM|主題歌|挿入歌|タイアップ|劇伴|サントラ)/i.test(t)) return t;
+  return "";
 }
 function genCode() {
   const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -515,7 +530,7 @@ function renderLibrary() {
     const tags = s.tags || [];
     if (tagFilter && !tags.includes(tagFilter)) return false;
     if (!q) return true;
-    const hay = `${s.track_name || ""} ${s.artist_name || ""} ${s.release_year || ""} ${tags.join(",")}`.toLowerCase();
+    const hay = `${s.track_name || ""} ${s.artist_name || ""} ${s.release_year || ""} ${tags.join(",")} ${s.note || ""}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -532,15 +547,18 @@ function renderLibrary() {
     row.className = "song-row";
     const tid = String(s.track_id || "");
     const tagsStr = (s.tags || []).join(",");
+    const noteStr = String(s.note || "");
     const inputId = `libTagInput_${tid}`;
+    const noteId = `libNoteInput_${tid}`;
     const chipsId = `libTagChips_${tid}`;
     row.innerHTML = `
       <div><div class="item-title">${escapeHtml(s.track_name)}</div><div class="small">ID: ${escapeHtml(tid)}</div></div>
       <div>${escapeHtml(s.artist_name)}</div>
       <div class="small" style="text-align:center;">${escapeHtml(s.release_year || "-")}</div>
       <div><input type="text" id="${escapeHtml(inputId)}" value="${escapeHtml(tagsStr)}" placeholder="タグ（カンマ区切り）"></div>
+      <div><input type="text" id="${escapeHtml(noteId)}" value="${escapeHtml(noteStr)}" placeholder="備考（〇〇のOP等）"></div>
       <div class="row">
-        <button type="button" class="success mini" onclick="saveLibraryTags('${escapeHtml(tid)}')">タグ保存</button>
+        <button type="button" class="success mini" onclick="saveLibraryMeta('${escapeHtml(tid)}')">保存</button>
         <button type="button" class="danger mini" onclick="deleteLibrarySong('${escapeHtml(tid)}', '${escapeHtml(s.track_name)}', '${escapeHtml(s.artist_name)}')">削除</button>
       </div>
       <div class="song-edit-chips" id="${escapeHtml(chipsId)}"></div>
@@ -573,26 +591,30 @@ function renderLibrary() {
   });
 }
 
-async function saveLibraryTags(trackId) {
-  const inp = document.getElementById(`libTagInput_${trackId}`);
+async function saveLibraryMeta(trackId) {
+  const tagInp = document.getElementById(`libTagInput_${trackId}`);
+  const noteInp = document.getElementById(`libNoteInput_${trackId}`);
   const st = $("libStatus");
-  if (!inp) return;
-  const tags = inp.value.trim();
-  st.textContent = `タグ更新中 (${trackId})...`; st.className = "status";
+  if (!tagInp || !noteInp) return;
+  const tags = tagInp.value.trim();
+  const note = noteInp.value.trim();
+  st.textContent = `更新中 (${trackId})...`; st.className = "status";
   try {
-    const res = await fetch(GAS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "updateTags", track_id: trackId, tags })
-    });
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || "更新失敗");
-    if (!data.updated) {
-      st.textContent = "GAS側に updateTags 対応がまだないか、対象曲が見つかりませんでした。";
-      st.className = "status err";
-      return;
-    }
-    st.textContent = `タグを更新しました: ${data.tags || "(なし)"}`;
+    const [rTags, rNote] = await Promise.all([
+      fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "updateTags", track_id: trackId, tags })
+      }).then(r => r.json()),
+      fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "updateNote", track_id: trackId, note })
+      }).then(r => r.json())
+    ]);
+    if (!rTags.ok) throw new Error(rTags.error || "タグ更新失敗");
+    if (!rNote.ok) throw new Error(rNote.error || "備考更新失敗");
+    st.textContent = `保存しました（タグ: ${rTags.tags || "(なし)"} / 備考: ${rNote.note || "(なし)"}）`;
     st.className = "status ok";
     await loadSongsFromGas();
   } catch (e) {
@@ -691,6 +713,10 @@ function searchItunes() {
   if (!term) { $("searchStatus").textContent = "検索ワードを入力してください。"; return; }
   previewAudio.pause(); playingTrackId = null;
   currentSearchWord = term;
+  if (!$("noteInput").value.trim()) {
+    const suggested = suggestNoteFromSearchWord(term);
+    if (suggested) $("noteInput").value = suggested;
+  }
   $("searchStatus").textContent = `「${term}」を検索中...`;
   const old = $("itunesJsonpScript"); if (old) old.remove();
   const sc = document.createElement("script");
@@ -771,6 +797,7 @@ async function saveSelected() {
   const picked = candidates.filter(c => c.checked);
   if (!picked.length) return;
   const tags = $("tagsInput").value.trim();
+  const note = $("noteInput").value.trim();
   const st = $("saveStatus");
   $("saveBtn").disabled = true;
   st.textContent = `${picked.length} 件を保存中...`; st.className = "status";
@@ -780,7 +807,7 @@ async function saveSelected() {
       body: JSON.stringify({
         action: "saveSongs",
         items: picked.map(c => ({
-          track_id: c.track_id, tags, search_word: currentSearchWord, release_year: c.release_year,
+          track_id: c.track_id, tags, note, search_word: currentSearchWord, release_year: c.release_year,
           track_name: c.track_name, artist_name: c.artist_name, preview_url: c.preview_url, artwork_url: c.artwork_url
         }))
       })
@@ -1067,6 +1094,14 @@ function renderPlay(room, isHost) {
   if (revealed) {
     audioEl.pause(); $("revealBox").classList.remove("hidden");
     $("revealArt").src = q.artwork_url || ""; $("revealTitle").textContent = q.track_name; $("revealArtist").textContent = q.artist_name; $("revealMeta").textContent = q.release_year ? `発売年: ${q.release_year}` : "";
+    const noteText = String(q.note || "").trim();
+    if (noteText) {
+      $("revealNote").textContent = `備考: ${noteText}`;
+      $("revealNote").classList.remove("hidden");
+    } else {
+      $("revealNote").textContent = "";
+      $("revealNote").classList.add("hidden");
+    }
     const sorted = Object.entries(answers).map(([pid, a]) => ({ pid, ...a })).sort((a,b) => a.order - b.order);
     $("logBox").classList.remove("hidden"); $("logBox").innerHTML = sorted.map(a => `<div>${a.order}番 ${escapeHtml(a.name)}：${a.ok ? `〇正解（${a.rank}位 / +${a.delta}点）` : `×不正解（${a.delta}点）`}</div>`).join("");
     const winner = sorted.find(a => a.ok && a.rank === 1), isLast = g.index + 1 >= g.total;

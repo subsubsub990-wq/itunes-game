@@ -1151,7 +1151,7 @@ function renderPlay(room, isHost) {
       $("revealNote").classList.add("hidden");
     }
     const sorted = Object.entries(answers).map(([pid, a]) => ({ pid, ...a })).sort((a,b) => a.order - b.order);
-    $("logBox").classList.remove("hidden"); $("logBox").innerHTML = sorted.map(a => `<div>${a.order}番 ${escapeHtml(a.name)}：${a.ok ? `〇正解（${a.rank}位 / +${a.delta}点）` : `×不正解（${a.delta}点）`}</div>`).join("");
+    $("logBox").classList.remove("hidden"); $("logBox").innerHTML = sorted.map(a => `<div>${a.order}番 ${escapeHtml(a.name)}：${escapeHtml(a.choice || "-")} ${a.ok ? `〇正解（${a.rank}位 / +${a.delta}点）` : `×不正解（${a.delta}点）`}</div>`).join("");
     const winner = sorted.find(a => a.ok && a.rank === 1), isLast = g.index + 1 >= g.total;
     $("nextRoundBtn").classList.remove("hidden"); $("nextRoundBtn").disabled = !isHost;
     $("nextRoundBtn").textContent = isLast ? "最終結果へ（ホストのみ）" : "次の問題へ（ホストのみ）";
